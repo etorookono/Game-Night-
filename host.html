@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Host link maker</title>
+<meta name="robots" content="noindex">
+<style>
+  :root{--felt:#0f3b2e;--deep:#0a2a21;--ivory:#f4ecd8;--dim:#cfc8b4;--red:#d2402f;--line:rgba(244,236,216,.2)}
+  *{margin:0;padding:0;box-sizing:border-box}
+  body{background:var(--felt);color:var(--ivory);font-family:-apple-system,'Segoe UI',Roboto,Arial,sans-serif;line-height:1.6;padding:32px 20px 60px}
+  .wrap{max-width:520px;margin:0 auto}
+  h1{font-family:Georgia,serif;font-size:2rem;margin-bottom:6px}
+  p.sub{color:var(--dim);margin-bottom:24px}
+  label{display:block;font-weight:600;margin:16px 0 6px}
+  input{width:100%;padding:14px 16px;border-radius:12px;border:1px solid var(--line);background:var(--deep);color:var(--ivory);font:inherit}
+  .row{display:flex;gap:12px}.row>div{flex:1}
+  button,.btn{display:block;width:100%;text-align:center;margin-top:16px;padding:15px;background:var(--red);color:#fff;border:none;border-radius:999px;font:600 1rem inherit;text-decoration:none;cursor:pointer}
+  .alt{background:transparent;border:1px solid var(--ivory);color:var(--ivory)}
+  #out{display:none;margin-top:24px;padding-top:20px;border-top:1px solid var(--line)}
+  #list{margin-top:36px}
+  #list h2{font-size:1.1rem;margin-bottom:8px}
+  #list div{padding:8px 0;border-bottom:1px solid var(--line);color:var(--dim)}
+  small{color:var(--dim)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Host link maker</h1>
+  <p class="sub">For your eyes only. Type a guest after their payment is confirmed, then send them their link.</p>
+
+  <label for="gname">Guest name</label>
+  <input id="gname" type="text" maxlength="40" autocomplete="off">
+  <div class="row">
+    <div><label for="gseat">Seat number</label><input id="gseat" type="number" min="1" max="99"></div>
+    <div><label for="gphone">Their WhatsApp (optional)</label><input id="gphone" type="tel" placeholder="0801..."></div>
+  </div>
+  <button id="make" type="button">Create pass link</button>
+
+  <div id="out">
+    <label for="link">Personal link</label>
+    <input id="link" type="text" readonly>
+    <button class="alt" id="copy" type="button">Copy link</button>
+    <a class="btn" id="send" href="#" target="_blank" rel="noopener">Send on WhatsApp</a>
+    <small id="msg"></small>
+  </div>
+
+  <div id="list"></div>
+</div>
+<script>
+  var issued = [];
+  try { issued = JSON.parse(localStorage.getItem('gn_issued') || '[]'); } catch (e) {}
+  var $ = function (id) { return document.getElementById(id); };
+  function nextSeat() { return issued.reduce(function (m, g) { return Math.max(m, g.seat); }, 0) + 1; }
+  function render() {
+    $('gseat').value = nextSeat();
+    var box = $('list'); box.textContent = '';
+    if (!issued.length) return;
+    var h = document.createElement('h2'); h.textContent = 'Seats issued (' + issued.length + ' of 30)'; box.appendChild(h);
+    issued.slice().sort(function (a, b) { return a.seat - b.seat; }).forEach(function (g) {
+      var d = document.createElement('div'); d.textContent = 'Seat ' + g.seat + ' - ' + g.name; box.appendChild(d);
+    });
+  }
+  function phone(p) {
+    p = p.replace(/\D/g, '');
+    if (p.charAt(0) === '0') p = '234' + p.slice(1);
+    return p;
+  }
+  $('make').addEventListener('click', function () {
+    var name = $('gname').value.trim(), seat = parseInt($('gseat').value, 10);
+    if (!name || !(seat >= 1 && seat <= 99)) { alert('Enter a name and a seat number from 1 to 99.'); return; }
+    var url = new URL('pass.html', location.href);
+    url.searchParams.set('name', name); url.searchParams.set('seat', seat);
+    var link = url.href;
+    $('link').value = link; $('out').style.display = 'block';
+    var text = 'Hi ' + name + ', your seat for Game Night is confirmed! You are Seat ' + seat + ' of 30. Here is your personal pass: ' + link + '\n\nOpen it to pick your refreshment, send your photo, and get directions.';
+    var p = phone($('gphone').value);
+    $('send').href = 'https://wa.me/' + p + '?text=' + encodeURIComponent(text);
+    issued = issued.filter(function (g) { return g.seat !== seat; });
+    issued.push({ name: name, seat: seat });
+    try { localStorage.setItem('gn_issued', JSON.stringify(issued)); } catch (e) {}
+    $('gname').value = ''; $('gphone').value = ''; render();
+  });
+  $('copy').addEventListener('click', function () {
+    var l = $('link'); l.select();
+    var done = function () { $('msg').textContent = 'Copied.'; };
+    if (navigator.clipboard) navigator.clipboard.writeText(l.value).then(done, function () { document.execCommand('copy'); done(); });
+    else { document.execCommand('copy'); done(); }
+  });
+  render();
+</script>
+</body>
+</html>
